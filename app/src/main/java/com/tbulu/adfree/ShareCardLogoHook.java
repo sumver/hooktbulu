@@ -39,8 +39,8 @@ final class ShareCardLogoHook {
             "com.lolaage.tbulu.tools.ui.views.SportPunchOrGrandTotalShareView";
     /** 卡片数据装载入口（隐藏预览中的水印）。 */
     private static final String M_SET_DATA = "setData";
-    /** 保存/分享的截图流程（含水印显隐逻辑）。 */
-    private static final String M_CAPTURE = "OooOOo0";
+    /** 保存/分享的截图流程（含水印显隐逻辑）：9.2.x=OooOOo0，9.3.0=OooOOo。 */
+    private static final String[] M_CAPTURE_METHODS = {"OooOOo0", "OooOOo"};
     /** 右上角水印控件资源名（布局 view_sport_punch_grand_total_share.xml）。 */
     private static final String ID_IV_LOGO = "ivLogo";
 
@@ -69,32 +69,35 @@ final class ShareCardLogoHook {
                 }
             };
             XposedBridge.hookAllMethods(cls, M_SET_DATA, hideHook);
-            XposedBridge.hookAllMethods(cls, M_CAPTURE, new XC_MethodHook() {
-                @Override
-                protected void beforeHookedMethod(MethodHookParam param) {
-                    if (!Prefs.isEnabled(Prefs.K_SHARE_LOGO)) {
-                        return;
+            for (String capture : M_CAPTURE_METHODS) {
+                XposedBridge.hookAllMethods(cls, capture, new XC_MethodHook() {
+                    @Override
+                    protected void beforeHookedMethod(MethodHookParam param) {
+                        if (!Prefs.isEnabled(Prefs.K_SHARE_LOGO)) {
+                            return;
+                        }
+                        Object self = param.thisObject;
+                        if (self instanceof View) {
+                            hideLogo((View) self);
+                        }
                     }
-                    Object self = param.thisObject;
-                    if (self instanceof View) {
-                        hideLogo((View) self);
-                    }
-                }
 
-                @Override
-                protected void afterHookedMethod(MethodHookParam param) {
-                    // 兜住 App 的“截图后恢复显示”分支（!isWatermarking 路径）
-                    if (param.getThrowable() != null || !Prefs.isEnabled(Prefs.K_SHARE_LOGO)) {
-                        return;
+                    @Override
+                    protected void afterHookedMethod(MethodHookParam param) {
+                        // 兜住 App 的“截图后恢复显示”分支（!isWatermarking 路径）
+                        if (param.getThrowable() != null || !Prefs.isEnabled(Prefs.K_SHARE_LOGO)) {
+                            return;
+                        }
+                        Object self = param.thisObject;
+                        if (self instanceof View) {
+                            hideLogo((View) self);
+                        }
                     }
-                    Object self = param.thisObject;
-                    if (self instanceof View) {
-                        hideLogo((View) self);
-                    }
-                }
-            });
+                });
+            }
             XposedInit.log("ShareCardLogoHook: hooked " + cls.getSimpleName() + "."
-                    + M_SET_DATA + "/" + M_CAPTURE + " (top-right logo watermark)");
+                    + M_SET_DATA + "/" + String.join("/", M_CAPTURE_METHODS)
+                    + " (top-right logo watermark)");
         } catch (Throwable t) {
             XposedInit.log("ShareCardLogoHook: hook failed: " + t);
         }

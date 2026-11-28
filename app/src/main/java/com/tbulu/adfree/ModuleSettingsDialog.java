@@ -78,6 +78,8 @@ final class ModuleSettingsDialog {
             new Group("广告净化", new Item[]{
                     new Item(Prefs.K_ADS, "隐藏各类广告",
                             "开屏、信息流、轮播横幅、资讯列表、运动记录页、出游详情、插屏与弹窗广告"),
+                    new Item(Prefs.K_FEED_ERROR_TOAST, "屏蔽首页推荐流错误提示",
+                            "隐藏首页信息流加载失败时的「未知错误」Toast"),
             }),
             new Group("「我的」页净化", new Item[]{
                     new Item(Prefs.K_VIP_BANNER, "隐藏会员促销横幅", "隐藏 VIP 开通横幅"),
@@ -95,6 +97,10 @@ final class ModuleSettingsDialog {
                             "打卡预览图隐藏运动天数（我感觉这个天数真的很多余）"),
                     new Item(Prefs.K_SHARE_LOGO, "隐藏「两步路」水印",
                             "隐藏打卡/累计预览图右上角的两步路水印"),
+                    new Item(Prefs.K_SPORT_WATERMARK_BANNER, "隐藏运动水印会员横幅",
+                            "隐藏运动水印页「开通会员，解锁轨迹水印功能」横幅"),
+                    new Item(Prefs.K_SPORT_WATERMARK_LOGO, "隐藏运动水印「两步路」LOGO",
+                            "隐藏运动水印右上角两步路 LOGO（预览与导出图）"),
             }),
             new Group("交互优化", new Item[]{
                     new Item(Prefs.K_EQUIPMENT, "装备（商城）tab 防误触",
@@ -108,6 +114,8 @@ final class ModuleSettingsDialog {
                             "解锁所有挂件，装饰后可能需要重启一次 APP 才能完全生效"),
                     new Item(Prefs.K_VIP_STYLE, "专属样式", "解锁 记录/导航/桌面图标皮肤"),
                     new Item(Prefs.K_VIP_SHARE, "个性化分享", "解锁 分享记录-进阶数据"),
+                    new Item(Prefs.K_VIP_SPORT_WATERMARK, "运动水印",
+                            "解锁 分享-运动水印（保存/下载/更换背景）"),
                     new Item(Prefs.K_VIP_OVERLAY_TRACKS, "叠加轨迹", "轨迹叠加从 10 条，解锁为 100 条"),
                     new Item(Prefs.K_VIP_BULK_EXPORT_SHARE, "轨迹批量导出/分享", "解锁 轨迹批量导出、批量分享"),
             }),

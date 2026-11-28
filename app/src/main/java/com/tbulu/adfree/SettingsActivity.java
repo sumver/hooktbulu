@@ -96,7 +96,10 @@ public class SettingsActivity extends AppCompatActivity {
         groups.put(getString(R.string.group_purify), Arrays.asList(
                 new SwitchItem(Prefs.K_ADS,
                         getString(R.string.switch_ads),
-                        getString(R.string.switch_ads_summary))));
+                        getString(R.string.switch_ads_summary)),
+                new SwitchItem(Prefs.K_FEED_ERROR_TOAST,
+                        getString(R.string.switch_feed_error_toast),
+                        getString(R.string.switch_feed_error_toast_summary))));
         groups.put(getString(R.string.group_mine), Arrays.asList(
                 new SwitchItem(Prefs.K_VIP_BANNER,
                         getString(R.string.switch_vip_banner),
@@ -122,7 +125,13 @@ public class SettingsActivity extends AppCompatActivity {
                         getString(R.string.switch_share_hide_days_summary)),
                 new SwitchItem(Prefs.K_SHARE_LOGO,
                         getString(R.string.switch_share_logo),
-                        getString(R.string.switch_share_logo_summary))));
+                        getString(R.string.switch_share_logo_summary)),
+                new SwitchItem(Prefs.K_SPORT_WATERMARK_BANNER,
+                        getString(R.string.switch_sport_watermark_banner),
+                        getString(R.string.switch_sport_watermark_banner_summary)),
+                new SwitchItem(Prefs.K_SPORT_WATERMARK_LOGO,
+                        getString(R.string.switch_sport_watermark_logo),
+                        getString(R.string.switch_sport_watermark_logo_summary))));
         groups.put(getString(R.string.group_interact), Arrays.asList(
                 new SwitchItem(Prefs.K_EQUIPMENT,
                         getString(R.string.switch_equipment),
@@ -146,6 +155,9 @@ public class SettingsActivity extends AppCompatActivity {
                 new SwitchItem(Prefs.K_VIP_SHARE,
                         getString(R.string.switch_share),
                         getString(R.string.switch_share_summary)),
+                new SwitchItem(Prefs.K_VIP_SPORT_WATERMARK,
+                        getString(R.string.switch_sport_watermark),
+                        getString(R.string.switch_sport_watermark_summary)),
                 new SwitchItem(Prefs.K_VIP_OVERLAY_TRACKS,
                         getString(R.string.switch_overlay_tracks),
                         getString(R.string.switch_overlay_tracks_summary)),

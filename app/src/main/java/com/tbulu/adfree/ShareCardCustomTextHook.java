@@ -59,8 +59,8 @@ final class ShareCardCustomTextHook {
             "com.lolaage.tbulu.tools.ui.views.SportPunchOrGrandTotalShareView";
     /** 卡片数据装载入口（挂长按监听 + 延迟非空兜底）。 */
     private static final String M_SET_DATA = "setData";
-    /** App 写入/清空底部文案的唯一出口。 */
-    private static final String M_SET_DESC = "OooOo0O";
+    /** App 写入/清空底部文案的出口（9.2.x=OooOo0O，9.3.0=OooOoO0）。 */
+    private static final String M_SET_DESC_LEGACY = "OooOo0O";
     /** 底部文案控件资源名（布局 view_sport_punch_grand_total_share.xml）。 */
     private static final String TV_DESC_ID_NAME = "tvDescription";
     /** 服务端未下发文案时的占位提示（保证长按入口可用）。 */
@@ -95,7 +95,7 @@ final class ShareCardCustomTextHook {
         boolean listenerAttached;
     }
 
-    static void install(ClassLoader cl) {
+    static void install(ClassLoader cl, TargetProfile profile) {
         try {
             Class<?> cls = XposedHelpers.findClass(TARGET_CLASS, cl);
             XposedBridge.hookAllMethods(cls, M_SET_DATA, new XC_MethodHook() {
@@ -111,26 +111,30 @@ final class ShareCardCustomTextHook {
                     attach((View) self);
                 }
             });
-            XposedBridge.hookAllMethods(cls, M_SET_DESC, new XC_MethodHook() {
-                @Override
-                protected void afterHookedMethod(MethodHookParam param) {
-                    if (param.getThrowable() != null || !Prefs.isEnabled(Prefs.K_SHARE_CUSTOM)) {
-                        return;
+            String[] descMethods = profile != null && profile.shareDescMethods != null
+                    ? profile.shareDescMethods : new String[]{M_SET_DESC_LEGACY};
+            for (String descMethod : descMethods) {
+                XposedBridge.hookAllMethods(cls, descMethod, new XC_MethodHook() {
+                    @Override
+                    protected void afterHookedMethod(MethodHookParam param) {
+                        if (param.getThrowable() != null || !Prefs.isEnabled(Prefs.K_SHARE_CUSTOM)) {
+                            return;
+                        }
+                        Object self = param.thisObject;
+                        if (!(self instanceof View)) {
+                            return;
+                        }
+                        // 9.2.x: OooOo0O(String)；9.3.0: OooOoO0(String, boolean)。
+                        if (param.args == null || param.args.length < 1 || param.args.length > 2
+                                || !(param.args[0] instanceof String)) {
+                            return;
+                        }
+                        onDescriptionSet((View) self, (String) param.args[0]);
                     }
-                    Object self = param.thisObject;
-                    if (!(self instanceof View)) {
-                        return;
-                    }
-                    // 只处理 OooOo0O(String) 这一个重载；其他重载（若未来出现）不处理
-                    if (param.args == null || param.args.length != 1
-                            || (param.args[0] != null && !(param.args[0] instanceof String))) {
-                        return;
-                    }
-                    onDescriptionSet((View) self, (String) param.args[0]);
-                }
-            });
-            XposedInit.log("ShareCardCustomTextHook: hooked " + cls.getSimpleName() + "."
-                    + M_SET_DATA + "/" + M_SET_DESC + " (custom bottom text)");
+                });
+                XposedInit.log("ShareCardCustomTextHook: hooked " + cls.getSimpleName() + "."
+                        + M_SET_DATA + "/" + descMethod + " (custom bottom text)");
+            }
         } catch (Throwable t) {
             XposedInit.log("ShareCardCustomTextHook: hook failed: " + t);
         }

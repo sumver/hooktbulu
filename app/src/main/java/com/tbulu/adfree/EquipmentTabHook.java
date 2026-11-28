@@ -65,6 +65,16 @@ final class EquipmentTabHook {
             XposedBridge.hookAllMethods(helper, METHOD, new XC_MethodHook() {
                 @Override
                 protected void beforeHookedMethod(MethodHookParam param) {
+                    // 严格校验 (int)->boolean，避免新版本同名方法被误拦截导致 dock 失灵
+                    if (!(param.method instanceof java.lang.reflect.Method)) {
+                        return;
+                    }
+                    java.lang.reflect.Method m = (java.lang.reflect.Method) param.method;
+                    if (m.getReturnType() != boolean.class
+                            || m.getParameterTypes().length != 1
+                            || m.getParameterTypes()[0] != int.class) {
+                        return;
+                    }
                     if (param.args.length < 1 || !(param.args[0] instanceof Integer)) {
                         return;
                     }

@@ -2,7 +2,7 @@
     <string name="app_name">两步路去广告</string>
     <string name="xposed_description">去除两步路那病毒式的广告，解锁部分会员功能（皮肤、图标、进阶数据图、挂件等）</string>
 
-    <string name="settings_subtitle">当前适配版本：9.2.8</string>
+    <string name="settings_subtitle">当前适配版本：9.2.8 / 9.2.9 / 9.3.0</string>
 
     <string name="group_purify">广告净化</string>
     <string name="group_mine">「我的」页净化</string>
@@ -12,6 +12,8 @@
 
     <string name="switch_ads">隐藏各类广告</string>
     <string name="switch_ads_summary">开屏、信息流、轮播横幅、资讯列表、运动记录页、出游详情、插屏与弹窗广告</string>
+    <string name="switch_feed_error_toast">屏蔽首页推荐流错误提示</string>
+    <string name="switch_feed_error_toast_summary">隐藏首页信息流加载失败时的「未知错误」Toast</string>
     <string name="switch_vip_banner">隐藏会员促销横幅</string>
     <string name="switch_vip_banner_summary">隐藏VIP开通横幅</string>
     <string name="switch_vip_service">隐藏 VIP 客服按钮</string>
@@ -33,6 +35,8 @@
     <string name="switch_style_summary">解锁 记录/导航/桌面图标皮肤</string>
     <string name="switch_share">个性化分享</string>
     <string name="switch_share_summary">解锁 分享记录-进阶数据</string>
+    <string name="switch_sport_watermark">运动水印</string>
+    <string name="switch_sport_watermark_summary">解锁 分享-运动水印（保存/下载/更换背景）</string>
     <string name="switch_overlay_tracks">叠加轨迹</string>
     <string name="switch_overlay_tracks_summary">轨迹叠加从10条，解锁为100条</string>
     <string name="switch_bulk_export_share">轨迹批量导出/分享</string>
@@ -45,6 +49,10 @@
     <string name="switch_share_hide_days_summary">打卡预览图隐藏运动天数（我感觉这个天数真的很多余）</string>
     <string name="switch_share_logo">隐藏「两步路」水印</string>
     <string name="switch_share_logo_summary">隐藏打卡/累计预览图右上角的两步路水印</string>
+    <string name="switch_sport_watermark_banner">隐藏运动水印会员横幅</string>
+    <string name="switch_sport_watermark_banner_summary">隐藏运动水印页「开通会员，解锁轨迹水印功能」横幅</string>
+    <string name="switch_sport_watermark_logo">隐藏运动水印「两步路」LOGO</string>
+    <string name="switch_sport_watermark_logo_summary">隐藏运动水印右上角两步路 LOGO（预览与导出图）</string>
 
     <string name="settings_hint_title">使用说明</string>
     <string name="settings_hint">请打开两步路APP，在我的-左上角菜单里即可看到模块设置。\n\n修改设置后，重启两步路APP后生效\n\n首次使用请先打开一次本界面生成配置文件；如果未生效，请确保已在 LSPosed 里启用本模块且作用域勾选了“两步路”APP，然后重启两步路。\n\n本模块开源地址：https://github.com/sumver/hooktbulu\n失效、BUG等前往以上项目提issue。</string>

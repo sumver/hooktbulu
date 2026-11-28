@@ -88,6 +88,8 @@ final class Prefs {
     static final String K_VIP_STYLE = "vip_style";
     /** 会员权益：个性化分享（高级数据分享图）。 */
     static final String K_VIP_SHARE = "vip_share";
+    /** 会员权益：运动水印（9.3.0 分享页新增，保存/下载/更换背景本地门控）。 */
+    static final String K_VIP_SPORT_WATERMARK = "vip_sport_watermark";
     /** 会员权益：轨迹叠加上限（非会员 10 条，解锁按会员上限 100 条）。 */
     static final String K_VIP_OVERLAY_TRACKS = "vip_overlay_tracks";
     /** 会员权益：轨迹列表「合并/导出」的批量导出、批量分享（非会员弹开通引导）。 */
@@ -104,6 +106,12 @@ final class Prefs {
     static final String K_SHARE_HIDE_DAYS = "share_card_hide_days2";
     /** 隐藏分享卡右上角「两步路」logo 水印。 */
     static final String K_SHARE_LOGO = "share_card_logo";
+    /** 隐藏运动水印页“开通会员，解锁轨迹水印功能”横幅。 */
+    static final String K_SPORT_WATERMARK_BANNER = "sport_watermark_banner_hide";
+    /** 隐藏运动水印右上角「两步路」LOGO（预览 + 导出图）。 */
+    static final String K_SPORT_WATERMARK_LOGO = "sport_watermark_logo_hide";
+    /** 屏蔽首页推荐流加载失败时的「未知错误」Toast。 */
+    static final String K_FEED_ERROR_TOAST = "feed_error_toast_hide";
 
     /** 全部开关 key（设置界面用于写默认值）。 */
     static String[] allKeys() {
@@ -120,12 +128,16 @@ final class Prefs {
                 K_VIP_PENDANT,
                 K_VIP_STYLE,
                 K_VIP_SHARE,
+                K_VIP_SPORT_WATERMARK,
                 K_VIP_OVERLAY_TRACKS,
                 K_VIP_BULK_EXPORT_SHARE,
                 K_SHARE_CLEAN,
                 K_SHARE_CUSTOM,
                 K_SHARE_HIDE_DAYS,
                 K_SHARE_LOGO,
+                K_SPORT_WATERMARK_BANNER,
+                K_SPORT_WATERMARK_LOGO,
+                K_FEED_ERROR_TOAST,
         };
     }
 

@@ -68,7 +68,11 @@ final class DockBadgeHook {
             hookAllSafe(delegate, "OooOOoo", new XC_MethodHook() {
                 @Override
                 protected void beforeHookedMethod(MethodHookParam param) {
-                    if (enabled()) {
+                    // OooOOoo(int tabIndex, int count, int color)：只拦这个签名，
+                    // 防止新版本同名方法被误跳过。
+                    if (enabled() && param.args.length == 3
+                            && param.args[0] instanceof Integer
+                            && param.args[1] instanceof Integer) {
                         param.setResult(null);
                     }
                 }
@@ -81,7 +85,8 @@ final class DockBadgeHook {
             hookAllSafe(navView, "Oooo0oo", new XC_MethodHook() {
                 @Override
                 protected void beforeHookedMethod(MethodHookParam param) {
-                    if (enabled()) {
+                    if (enabled() && param.args.length == 3
+                            && param.args[0] instanceof Integer) {
                         param.setResult(null);
                     }
                 }

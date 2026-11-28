@@ -25,7 +25,11 @@ import de.robv.android.xposed.XposedHelpers;
 final class UpgradeDialogHook {
 
     private static final String UPGRADE_MANAGER = "com.lolaage.tbulu.tools.upgrade.OooO0o";
-    private static final String SETUP_FRAGMENT = "com.lolaage.tbulu.tools.ui.fragment.main.o0000";
+    /** 9.2.9/9.3.0 “我的”页真实 Fragment 为 SetUpFragment，o0000 仅作旧版回退。 */
+    private static final String[] SETUP_FRAGMENTS = {
+            "com.lolaage.tbulu.tools.ui.fragment.main.SetUpFragment",
+            "com.lolaage.tbulu.tools.ui.fragment.main.o0000"
+    };
 
     private UpgradeDialogHook() {
     }
@@ -45,20 +49,35 @@ final class UpgradeDialogHook {
                     if (!enabled()) {
                         return;
                     }
+                    if (param.method instanceof java.lang.reflect.Method
+                            && ((java.lang.reflect.Method) param.method).getReturnType() != void.class) {
+                        return; // 仅拦 void 展示方法，避免误改有返回值的同名方法
+                    }
                     XposedInit.log("upgrade dialog (UpgradeInfoDialog) blocked");
                     param.setResult(null);
                 }
             });
         }
 
-        // 2) 我的页"更新提示弹窗"唯一入口
-        Class<?> fragment = findClassSafe(cl, SETUP_FRAGMENT);
-        if (fragment != null) {
+        // 2) 我的页"更新提示弹窗"唯一入口（多类候选 + 无参签名校验，
+        //    避免新版本同名方法被误拦截）
+        for (String fragmentName : SETUP_FRAGMENTS) {
+            Class<?> fragment = findClassSafe(cl, fragmentName);
+            if (fragment == null) {
+                continue;
+            }
             hookAllSafe(fragment, "o0000oo0", new XC_MethodHook() {
                 @Override
                 protected void beforeHookedMethod(MethodHookParam param) {
                     if (!enabled()) {
                         return;
+                    }
+                    if (!(param.method instanceof java.lang.reflect.Method)) {
+                        return;
+                    }
+                    java.lang.reflect.Method m = (java.lang.reflect.Method) param.method;
+                    if (m.getParameterTypes().length != 0 || m.getReturnType() != void.class) {
+                        return; // 只拦真正的无参弹窗入口
                     }
                     XposedInit.log("update tips dialog (UpdateTipsDialog) blocked");
                     param.setResult(null);

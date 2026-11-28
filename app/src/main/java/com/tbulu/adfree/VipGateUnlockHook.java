@@ -107,10 +107,20 @@ final class VipGateUnlockHook {
             XposedInit.log("VipGateUnlockHook: member-check singleton not found, skip.");
             return; // 所有解锁都依赖该单例，找不到就整体跳过
         }
+        String[] authMethods = profile != null && profile.authVipMethods != null
+                ? profile.authVipMethods : new String[]{M_VIP_OR_SVIP, M_SVIP};
         try {
-            hookScopedVip(auth, M_VIP_OR_SVIP);
-            hookScopedVip(auth, M_SVIP);
-            XposedInit.log("VipGateUnlockHook: member-check singleton hooked (" + auth.getName() + ")");
+            int hooked = 0;
+            for (String method : authMethods) {
+                hooked += hookScopedVip(auth, method);
+            }
+            if (hooked == 0) {
+                XposedInit.log("VipGateUnlockHook: no member-check method hooked on "
+                        + auth.getName() + " (candidates=" + String.join("/", authMethods) + ")");
+            } else {
+                XposedInit.log("VipGateUnlockHook: member-check singleton hooked ("
+                        + auth.getName() + ", methods=" + hooked + ")");
+            }
         } catch (Throwable t) {
             XposedInit.log("VipGateUnlockHook: member-check singleton hook failed: " + t);
             return;
@@ -171,6 +181,13 @@ final class VipGateUnlockHook {
         hookAlwaysTrueBySignature(cl, "com.lolaage.tbulu.tools.ui.activity.SetPendantActivity",
                 profile.pendantPermissionMethods, "pendant selection permission", Prefs.K_VIP_PENDANT);
 
+        // 9.3.0 新增「运动水印」：保存/下载/更换背景/拖动都会先走
+        // SportWatermarkShareView.OoooO0(String) 的本地会员判断（AuthManager.OooOooo）。
+        // 这里在方法入口直接放行，避免弹出“让每一次运动都值得分享 / 立即开通”窗口。
+        hookBooleanGateTrue(cl,
+                "com.lolaage.tbulu.tools.ui.views.sportwatermark.SportWatermarkShareView",
+                "OoooO0", "sport watermark gate", Prefs.K_VIP_SPORT_WATERMARK);
+
         XposedInit.log("VipGateUnlockHook installed.");
     }
 
@@ -178,12 +195,18 @@ final class VipGateUnlockHook {
     // 会员判断单例：作用域内翻转
     // ------------------------------------------------------------------
 
-    private static void hookScopedVip(Class<?> auth, final String method) {
+    private static int hookScopedVip(Class<?> auth, final String method) {
         try {
-            XposedBridge.hookAllMethods(auth, method, new XC_MethodHook() {
+            java.util.Set<XC_MethodHook.Unhook> unhooks = XposedBridge.hookAllMethods(auth, method,
+                    new XC_MethodHook() {
                 @Override
                 protected void afterHookedMethod(MethodHookParam param) {
                     if (!inScope() || param.getThrowable() != null) {
+                        return;
+                    }
+                    // 只处理 boolean 返回值，避免新版本同名方法类型变化时 setResult 抛错
+                    if (param.method instanceof java.lang.reflect.Method
+                            && ((java.lang.reflect.Method) param.method).getReturnType() != boolean.class) {
                         return;
                     }
                     Object result = param.getResult();
@@ -194,9 +217,16 @@ final class VipGateUnlockHook {
                     logOnce("bypass " + method + " -> true (scoped)");
                 }
             });
+            if (unhooks == null || unhooks.isEmpty()) {
+                XposedInit.log("VipGateUnlockHook: method not found: "
+                        + auth.getSimpleName() + "." + method);
+                return 0;
+            }
             XposedInit.log("VipGateUnlockHook: hooked " + auth.getSimpleName() + "." + method + " (scoped)");
+            return unhooks.size();
         } catch (Throwable t) {
             XposedInit.log("VipGateUnlockHook: hook " + method + " failed: " + t);
+            return 0;
         }
     }
 
@@ -366,6 +396,10 @@ final class VipGateUnlockHook {
                 if (param.getThrowable() != null || !Prefs.isEnabled(key)) {
                     return;
                 }
+                if (param.method instanceof java.lang.reflect.Method
+                        && ((java.lang.reflect.Method) param.method).getReturnType() != boolean.class) {
+                    return;
+                }
                 Object result = param.getResult();
                 if (result instanceof Boolean && (Boolean) result) {
                     return;
@@ -442,6 +476,40 @@ final class VipGateUnlockHook {
         } catch (Throwable t) {
             XposedInit.log("VipGateUnlockHook: hook failed " + String.join("/", classNames)
                     + "." + String.join("/", methods) + ": " + t);
+        }
+    }
+
+    /** 入口即放行一个 (String)->boolean 的本地会员门控，避免它先弹购买窗。 */
+    private static void hookBooleanGateTrue(ClassLoader cl, String className, String method,
+                                            String label, final String key) {
+        try {
+            Class<?> cls = findClassAny(cl, new String[]{className});
+            if (cls == null) {
+                XposedInit.log("VipGateUnlockHook: gate class not found: " + className);
+                return;
+            }
+            XposedBridge.hookAllMethods(cls, method, new XC_MethodHook() {
+                @Override
+                protected void beforeHookedMethod(MethodHookParam param) {
+                    if (!Prefs.isEnabled(key)) {
+                        return;
+                    }
+                    if (param.method instanceof java.lang.reflect.Method) {
+                        java.lang.reflect.Method m = (java.lang.reflect.Method) param.method;
+                        Class<?>[] ps = m.getParameterTypes();
+                        if (m.getReturnType() != boolean.class || ps.length != 1
+                                || ps[0] != String.class) {
+                            return; // 只处理 (String)->boolean 的版本
+                        }
+                    }
+                    param.setResult(Boolean.TRUE);
+                    logOnce("bypass " + cls.getSimpleName() + "." + method + " -> true (" + label + ")");
+                }
+            });
+            XposedInit.log("VipGateUnlockHook: gated " + cls.getSimpleName() + "."
+                    + method + " (" + label + ")");
+        } catch (Throwable t) {
+            XposedInit.log("VipGateUnlockHook: gate hook failed " + className + "." + method + ": " + t);
         }
     }
 

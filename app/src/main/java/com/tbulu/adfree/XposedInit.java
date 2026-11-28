@@ -12,7 +12,7 @@ import de.robv.android.xposed.callbacks.XC_LoadPackage.LoadPackageParam;
 /**
  * LSPosed / EdXposed 模块入口。
  *
- * 目标：com.lolaage.tbulu.tools（两步路）v9.2.8 (versionCode 1652)
+ * 目标：com.lolaage.tbulu.tools（两步路）v9.2.8 / 9.2.9 / 9.3.0
  * 作用：隐藏信息流/列表/详情页的广告位、"我的"页的会员促销横幅；
  *       v1.6 起新增"会员本地门控解锁"（DIY首页/图片水印/头像挂件/专属样式/个性化分享）。
  *       不伪造账号 VIP 状态、不拦截网络请求、不动购买流程（详见各 Hook 类注释）。
@@ -21,16 +21,19 @@ public class XposedInit implements IXposedHookLoadPackage {
 
     public static final String TAG = "TbuluAdFree";
     public static final String TARGET_PKG = "com.lolaage.tbulu.tools";
-    /** 9.2.8 => versionCode 1652；9.2.9 => 1656；仅作提示，不做硬性拦截。 */
-    public static final int TARGET_VERSION_CODE = 1656;
+    /** 9.2.8 => 1652；9.2.9 => 1656；9.3.0 => 1665；仅作提示，不做硬性拦截。 */
+    public static final int TARGET_VERSION_CODE = 1665;
 
     /**
      * 9.2.9 起目标 App 使用百度加固（StubApplication + assets/baiduprotect*.dex），
      * 业务类在 handleLoadPackage 阶段不在 lpparam.classLoader 里，直接 findClass 必然 CNFE。
      * 因此 hook 安装改为"探测类可解析后再装"，并在 Application/Activity onCreate 后重试。
      */
-    private static final String PROBE_CLASS =
-            "com.lolaage.tbulu.tools.ui.views.adv.AdvScrollView";
+    private static final String[] PROBE_CLASSES = {
+            "com.lolaage.tbulu.tools.ui.views.adv.AdvScrollView",
+            "com.lolaage.tbulu.tools.ui.fragment.WelcomeNormalFragment",
+            "com.lolaage.tbulu.tools.business.managers.AdConfigManager"
+    };
 
     private static volatile boolean sHooksInstalled = false;
     private static boolean sLoggedLoaded = false;
@@ -51,6 +54,9 @@ public class XposedInit implements IXposedHookLoadPackage {
             log("loaded target: " + lpparam.packageName + " process=" + lpparam.processName);
         }
 
+        // 启动期签名校验拦截（NPatch 单 APK 模式；LSPosed 官方签名下不会触发）
+        KillGuardHook.install();
+
         // 先触发配置加载（v1.21 起异步、经模块自带只读 ContentProvider 读取，见 Prefs）：
         // 每个进程只加载一次；开关修改后需重启（强制停止）目标应用才生效
         try {
@@ -60,30 +66,58 @@ public class XposedInit implements IXposedHookLoadPackage {
             log("Prefs prime failed: " + t);
         }
 
-        // 无壳场景（9.2.8）：此刻直接安装即可命中
-        tryInstallHooks();
+        // 开屏兜底守卫：不依赖任何业务类/混淆名，此刻即可安装。
+        // 即使后续 Hook 安装失败或 9.3.0 的混淆名漂移，也不会再卡在开屏页。
+        try {
+            AdsHook.installEarlyGuard();
+        } catch (Throwable t) {
+            log("early splash guard install failed: " + t);
+        }
 
-        // 有壳场景（9.2.9）：业务类要等壳解密加载后才有，延迟重试
+
+
+        // 无壳场景（9.2.8）：此刻直接安装即可命中
+        safeTryInstallHooks();
+
+        // 有壳场景（9.2.9 / 9.3.0）：业务类要等壳解密加载后才有，延迟重试
         if (!sHooksInstalled) {
             try {
                 XposedHelpers.findAndHookMethod(android.app.Application.class, "onCreate",
                         new XC_MethodHook() {
                             @Override
                             protected void afterHookedMethod(XC_MethodHook.MethodHookParam param) {
-                                tryInstallHooks();
+                                safeTryInstallHooks();
                             }
                         });
                 XposedHelpers.findAndHookMethod(android.app.Activity.class, "onCreate",
                         android.os.Bundle.class, new XC_MethodHook() {
                             @Override
                             protected void afterHookedMethod(XC_MethodHook.MethodHookParam param) {
-                                tryInstallHooks();
+                                safeTryInstallHooks();
+                            }
+                        });
+                // 再补一个 onResume 重试点：某些加固版本首个 Activity.onCreate 时业务 dex
+                // 尚未完全就绪，到 onResume 时通常已可解析，避免整次启动都装不上 Hook。
+                XposedHelpers.findAndHookMethod(android.app.Activity.class, "onResume",
+                        new XC_MethodHook() {
+                            @Override
+                            protected void afterHookedMethod(XC_MethodHook.MethodHookParam param) {
+                                safeTryInstallHooks();
                             }
                         });
                 log("packed app detected; hooks deferred until classes load");
             } catch (Throwable t) {
                 log("deferred install setup failed: " + t);
             }
+        }
+    }
+
+    /** 包一层异常保护：Hook 安装失败只记日志，绝不能把异常抛回目标 App 的生命周期。 */
+    private static void safeTryInstallHooks() {
+        try {
+            tryInstallHooks();
+        } catch (Throwable t) {
+            log("hook install failed: " + t);
         }
     }
 
@@ -98,8 +132,11 @@ public class XposedInit implements IXposedHookLoadPackage {
             return;
         }
         int versionCode;
+        String versionName;
         try {
-            versionCode = app.getPackageManager().getPackageInfo(TARGET_PKG, 0).versionCode;
+            PackageInfo pi = app.getPackageManager().getPackageInfo(TARGET_PKG, 0);
+            versionCode = pi.versionCode;
+            versionName = pi.versionName;
         } catch (Throwable t) {
             log("read versionCode failed: " + t);
             return;
@@ -109,22 +146,32 @@ public class XposedInit implements IXposedHookLoadPackage {
         if (cl == null) {
             return;
         }
-        try {
-            Class<?> probe = XposedHelpers.findClassIfExists(PROBE_CLASS, cl);
-            if (probe == null) {
-                return;
+        boolean probeOk = false;
+        for (String probeName : PROBE_CLASSES) {
+            try {
+                if (XposedHelpers.findClassIfExists(probeName, cl) != null) {
+                    probeOk = true;
+                    break;
+                }
+            } catch (Throwable t) {
+                log("tryInstallHooks probe failed (" + probeName + "): " + t);
             }
-        } catch (Throwable t) {
-            log("tryInstallHooks probe failed: " + t);
+        }
+        if (!probeOk) {
             return;
         }
         sHooksInstalled = true;
         // ScanHook 为临时运行时类扫描工具，9.2.9 定位完成后不再执行（保留代码备用）。
         // try { ScanHook.scan(cl); } catch (Throwable t) { log("scan failed: " + t); }
         log("probe class resolved, installing hooks with classLoader=" + cl);
-        log("target app versionCode=" + versionCode + ", profile=" + profile.describe()
-                + (profile.known ? "" : " (unsupported version, best-effort)"));
+        log("target app version=" + versionName + " (" + versionCode + "), profile="
+                + profile.describe() + (profile.known ? "" : " (unsupported version, best-effort)"));
         installAll(cl, profile);
+        try {
+            FeedErrorToastHook.install(cl);
+        } catch (Throwable t) {
+            log("FeedErrorToastHook install failed: " + t);
+        }
     }
 
     /** 取目标进程的 Application（优先 AndroidAppHelper，其次 ActivityThread）。 */
@@ -180,7 +227,7 @@ public class XposedInit implements IXposedHookLoadPackage {
             log("UpgradeDialogHook install failed: " + t);
         }
         try {
-            AdsHook.install(cl);
+            AdsHook.install(cl, profile);
         } catch (Throwable t) {
             log("AdsHook install failed: " + t);
         }
@@ -190,7 +237,7 @@ public class XposedInit implements IXposedHookLoadPackage {
             log("ShareCardCleanHook install failed: " + t);
         }
         try {
-            ShareCardCustomTextHook.install(cl);
+            ShareCardCustomTextHook.install(cl, profile);
         } catch (Throwable t) {
             log("ShareCardCustomTextHook install failed: " + t);
         }
@@ -203,6 +250,11 @@ public class XposedInit implements IXposedHookLoadPackage {
             ShareCardLogoHook.install(cl);
         } catch (Throwable t) {
             log("ShareCardLogoHook install failed: " + t);
+        }
+        try {
+            SportWatermarkPurifyHook.install(cl);
+        } catch (Throwable t) {
+            log("SportWatermarkPurifyHook install failed: " + t);
         }
         try {
             SidebarSettingsHook.install(cl);
