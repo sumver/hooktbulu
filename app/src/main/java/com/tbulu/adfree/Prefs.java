@@ -112,6 +112,8 @@ final class Prefs {
     static final String K_SPORT_WATERMARK_LOGO = "sport_watermark_logo_hide";
     /** 屏蔽首页推荐流加载失败时的「未知错误」Toast。 */
     static final String K_FEED_ERROR_TOAST = "feed_error_toast_hide";
+    /** 显示模块 App 自己的桌面图标（关闭后隐藏「两步路去广告」图标，不影响两步路）。 */
+    static final String K_MODULE_ICON = "module_icon_show";
 
     /** 全部开关 key（设置界面用于写默认值）。 */
     static String[] allKeys() {
@@ -138,6 +140,7 @@ final class Prefs {
                 K_SPORT_WATERMARK_BANNER,
                 K_SPORT_WATERMARK_LOGO,
                 K_FEED_ERROR_TOAST,
+                K_MODULE_ICON,
         };
     }
 

@@ -34,6 +34,15 @@ public final class PrefsProvider extends ContentProvider {
 
     @Override
     public boolean onCreate() {
+        Context context = getContext();
+        if (context != null) {
+            try {
+                boolean show = Prefs.ui(context).getBoolean(Prefs.K_MODULE_ICON, true);
+                ModuleIconController.apply(context, show);
+            } catch (Throwable t) {
+                Log.w(LOG_TAG, "PrefsProvider: module icon sync failed", t);
+            }
+        }
         return true;
     }
 
@@ -109,6 +118,9 @@ public final class PrefsProvider extends ContentProvider {
         boolean enabled = value != 0;
         Prefs.ui(context).edit().putBoolean(key, enabled).apply();
         Log.i(LOG_TAG, "PrefsProvider: " + key + " <- " + enabled + " from " + caller);
+        if (Prefs.K_MODULE_ICON.equals(key)) {
+            ModuleIconController.apply(context, enabled);
+        }
         return 1;
     }
 }

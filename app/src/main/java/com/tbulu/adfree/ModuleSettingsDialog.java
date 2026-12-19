@@ -29,6 +29,7 @@ import android.view.animation.DecelerateInterpolator;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 /**
  * 两步路进程内的「模块设置」弹窗（从「我的」页左上角侧滑菜单进入）。
@@ -106,6 +107,10 @@ final class ModuleSettingsDialog {
                     new Item(Prefs.K_EQUIPMENT, "装备（商城）tab 防误触",
                             "点击底部「装备」先确认「是否打开商城？」"),
                     new Item(Prefs.K_UPGRADE, "屏蔽升级弹窗", ""),
+            }),
+            new Group("模块图标", new Item[]{
+                    new Item(Prefs.K_MODULE_ICON, "显示模块桌面图标",
+                            "关闭后隐藏桌面上的「两步路去广告」图标；不影响两步路，可随时回到这里重新开启"),
             }),
             new Group("解锁会员功能", new Item[]{
                     new Item(Prefs.K_VIP_WATERMARK, "图片水印", "解锁图片水印"),
@@ -375,6 +380,12 @@ final class ModuleSettingsDialog {
         toggle.setOnCheckedChangeListener((button, isChecked) -> {
             Prefs.setEnabled(context, item.key, isChecked);
             XposedInit.log("sidebar settings: " + item.key + " -> " + isChecked);
+            if (Prefs.K_MODULE_ICON.equals(item.key)) {
+                Toast.makeText(context, isChecked
+                                ? "已显示模块桌面图标"
+                                : "已隐藏模块桌面图标，可随时在这里重新开启",
+                        Toast.LENGTH_LONG).show();
+            }
         });
         row.addView(toggle);
 
