@@ -131,8 +131,10 @@ final class VipGateUnlockHook {
                 "onClick", "diy-home/skin entry", Prefs.K_VIP_DIY_HOME, Prefs.K_VIP_STYLE);
         wrapScope(cl, "com.lolaage.tbulu.tools.ui.activity.main.MainActivity",
                 "onFirstResume", "diy-home map as start page", Prefs.K_VIP_DIY_HOME);
-        wrapScope(cl, "com.lolaage.tbulu.tools.ui.activity.RecordPictureOrVideoActivity",
-                "o0000O", "camera watermark", Prefs.K_VIP_WATERMARK);
+        // 相机水印门控（9.2.x~9.3.0=o0000O，9.3.1=o0000o0，由版本档案给出）
+        wrapScopeAnyMethods(cl,
+                new String[]{"com.lolaage.tbulu.tools.ui.activity.RecordPictureOrVideoActivity"},
+                profile.watermarkGateMethods, "camera watermark", Prefs.K_VIP_WATERMARK);
         wrapScope(cl, "com.lolaage.tbulu.tools.ui.activity.SetPendantActivity",
                 "onClick", "pendant dress-up", Prefs.K_VIP_PENDANT);
         // 挂件列表 item 点击（adapter 内联点击监听：锁定挂件在此弹 VipGuideDialog）
@@ -141,6 +143,11 @@ final class VipGateUnlockHook {
         // 桌面图标点击（ChangeAppLogoActivity 内联点击监听：type 1=VIP / 3=SVIP）
         wrapScopeAny(cl, profile.appLogoListenerNames,
                 "OooOo00", "app logo item click", Prefs.K_VIP_STYLE);
+        // 9.3.1 起桌面图标权限判断集中到 ChangeAppLogoActivity.Oooo0OO(info)，直接放行
+        if (profile.appLogoPermissionMethods != null && profile.appLogoPermissionMethods.length > 0) {
+            hookAlwaysTrueAny(cl, new String[]{"com.lolaage.tbulu.tools.ChangeAppLogoActivity"},
+                    profile.appLogoPermissionMethods, "app logo permission", Prefs.K_VIP_STYLE);
+        }
         wrapScope(cl, "com.lolaage.tbulu.tools.ui.views.SportShareAdvancedDataView",
                 "OooOOo0", "share advanced data save", Prefs.K_VIP_SHARE);
         wrapScope(cl, "com.lolaage.tbulu.tools.ui.views.SportShareAdvancedDataView",
@@ -152,8 +159,10 @@ final class VipGateUnlockHook {
         wrapScopeAny(cl, profile.overlayQuotaNames,
                 "OooOOO", "track overlay quota (10 -> 100)", Prefs.K_VIP_OVERLAY_TRACKS);
         // 选择轨迹页标题：同一本地判断决定 "选择轨迹(x/10)" 还是 "(x/100)"
-        wrapScope(cl, "com.lolaage.tbulu.tools.ui.activity.tracks.search.TrackSearchAndSelectActivity",
-                "Ooooooo", "track select title max (10 -> 100)", Prefs.K_VIP_OVERLAY_TRACKS);
+        wrapScopeMethods(cl,
+                "com.lolaage.tbulu.tools.ui.activity.tracks.search.TrackSearchAndSelectActivity",
+                profile.trackSelectTitleMethods, "track select title max (10 -> 100)",
+                Prefs.K_VIP_OVERLAY_TRACKS);
         // 叠加确认链路（Bolts 回调）：非会员"已有+新增>10 或 本次新增=0"弹 StackingTrackDialog，
         // 否则直接叠加；VIP 按 100 判断。两个 continuation 覆盖全部批量叠加入口
         // （选择页"确认叠加"、地图页"叠加到地图"、云端/本地轨迹列表等）
@@ -258,6 +267,9 @@ final class VipGateUnlockHook {
 
     private static void wrapScopeAnyMethods(ClassLoader cl, String[] classNames, String[] methods,
                                             String label, final String... keys) {
+        if (classNames == null || classNames.length == 0 || methods == null || methods.length == 0) {
+            return; // 该版本没有此类锚点（例如 9.3.1 已无独立桌面图标监听类）
+        }
         try {
             Class<?> cls = findClassAny(cl, classNames);
             if (cls == null) {

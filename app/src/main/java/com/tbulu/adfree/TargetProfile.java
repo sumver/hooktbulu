@@ -19,6 +19,8 @@ final class TargetProfile {
     static final int V929_MAX = 1664; // 9.2.9（1656）及其热修复
     static final int V930_MIN = 1665;
     static final int V930_MAX = 1674; // 9.3.0（1665）及其热修复
+    static final int V931_MIN = 1683;
+    static final int V931_MAX = 1699; // 9.3.1（1683）及其热修复
 
     /** 档案是否对应一个明确支持的版本（false = 未知版本，走最新档案 + 降级）。 */
     final boolean known;
@@ -52,6 +54,12 @@ final class TargetProfile {
     final String[] splashSkipMethods;
     /** 分享卡底部文案写入入口：9.2.x=OooOo0O(String)，9.3.0=OooOoO0(String,boolean)。 */
     final String[] shareDescMethods;
+    /** 相机/视频水印门控入口：9.2.x~9.3.0=o0000O，9.3.1=o0000o0。 */
+    final String[] watermarkGateMethods;
+    /** 选择轨迹页标题判断入口：9.2.x~9.3.0=Ooooooo，9.3.1=oo000o。 */
+    final String[] trackSelectTitleMethods;
+    /** 桌面图标权限判断（返回 boolean）：9.3.1 起集中到 ChangeAppLogoActivity.Oooo0OO，旧版为空。 */
+    final String[] appLogoPermissionMethods;
 
     private TargetProfile(boolean known, int minVersionCode, int maxVersionCode,
                           String displayVersion,
@@ -67,7 +75,10 @@ final class TargetProfile {
                           String[] bulkExportMethods,
                           String[] splashShowMethods,
                           String[] splashSkipMethods,
-                          String[] shareDescMethods) {
+                          String[] shareDescMethods,
+                          String[] watermarkGateMethods,
+                          String[] trackSelectTitleMethods,
+                          String[] appLogoPermissionMethods) {
         this.known = known;
         this.minVersionCode = minVersionCode;
         this.maxVersionCode = maxVersionCode;
@@ -85,6 +96,9 @@ final class TargetProfile {
         this.splashShowMethods = splashShowMethods;
         this.splashSkipMethods = splashSkipMethods;
         this.shareDescMethods = shareDescMethods;
+        this.watermarkGateMethods = watermarkGateMethods;
+        this.trackSelectTitleMethods = trackSelectTitleMethods;
+        this.appLogoPermissionMethods = appLogoPermissionMethods;
     }
 
     private TargetProfile asUnknown() {
@@ -93,13 +107,14 @@ final class TargetProfile {
                 overlayBranch2Names,
                 appLogoListenerNames, pendantPermissionMethods, fragmentNames,
                 msgBadgeContinuationNames, bulkExportMethods,
-                splashShowMethods, splashSkipMethods, shareDescMethods);
+                splashShowMethods, splashSkipMethods, shareDescMethods,
+                watermarkGateMethods, trackSelectTitleMethods, appLogoPermissionMethods);
     }
 
     /** 已知支持版本的展示串，例如 “9.2.8、9.2.9、9.3.0”。 */
     static String supportedVersions() {
         StringBuilder sb = new StringBuilder();
-        TargetProfile[] all = {V928, V929, V930};
+        TargetProfile[] all = {V928, V929, V930, V931};
         for (TargetProfile p : all) {
             if (!p.known || p.displayVersion == null) {
                 continue;
@@ -128,8 +143,11 @@ final class TargetProfile {
         if (versionCode >= V930_MIN && versionCode <= V930_MAX) {
             return V930;
         }
+        if (versionCode >= V931_MIN && versionCode <= V931_MAX) {
+            return V931;
+        }
         // 未知版本：复用最新档案，但标记 unknown，锚点解析失败会优雅降级
-        return V930.asUnknown();
+        return V931.asUnknown();
     }
 
     // ------------------------------------------------------------------
@@ -151,7 +169,10 @@ final class TargetProfile {
             new String[]{"o00000oO"},
             new String[]{"Oooo0", "Oooo0O0"},
             new String[]{"OooOoo"},
-            new String[]{"OooOo0O"}
+            new String[]{"OooOo0O"},
+            new String[]{"o0000O"},
+            new String[]{"Ooooooo"},
+            new String[]{}
     );
 
     // ------------------------------------------------------------------
@@ -174,7 +195,10 @@ final class TargetProfile {
             new String[]{"o00000oo", "o00000oO"},
             new String[]{"Oooo0", "Oooo0O0"},
             new String[]{"OooOoo"},
-            new String[]{"OooOo0O"}
+            new String[]{"OooOo0O"},
+            new String[]{"o0000O"},
+            new String[]{"Ooooooo"},
+            new String[]{}
     );
 
     // ------------------------------------------------------------------
@@ -207,7 +231,40 @@ final class TargetProfile {
             // 绝不能像旧版那样 hook 它们并 setResult(null)，否则监听器永远注册不上 → 卡开屏。
             new String[]{"Oooo0OO", "Oooo0o0"},
             new String[]{"OooOooo"},
-            new String[]{"OooOoO0"}
+            new String[]{"OooOoO0"},
+            new String[]{"o0000O"},
+            new String[]{"Ooooooo"},
+            new String[]{}
+    );
+
+    // ------------------------------------------------------------------
+    // 9.3.1（1683）
+    // 以下锚点均已由 9.3.1 内存脱壳产物（14 个 dex）核对：
+    //   会员单例 o00OO0o.OooO（OooOooo=任一会员 / OooOoo=SVIP / OooOoo0=VIP）；
+    //   轨迹叠加配额 o00O0o0.OooO（OooOOO + 内部类 $Oooo000/$o000oOoO）；
+    //   挂件权限 OoooO00(int)；批量导出/分享回调 o0000O00(Integer)；
+    //   相机水印门控 o0000o0()；选择轨迹页标题 oo000o()；
+    //   桌面图标权限 ChangeAppLogoActivity.Oooo0OO(info)（不再有独立监听类）；
+    //   开屏展示 Oooo0OO/Oooo0o0、跳过 OooOooo；分享卡文案 OooOoO0。
+    // ------------------------------------------------------------------
+    private static final TargetProfile V931 = new TargetProfile(
+            true, V931_MIN, V931_MAX, "9.3.1",
+            new String[]{"o00OO0o.OooO"},
+            new String[]{"OooOooo", "OooOoo", "OooOoo0"},
+            new String[]{"o00O0o0.OooO"},
+            new String[]{"o00O0o0.OooO$Oooo000"},
+            new String[]{"o00O0o0.OooO$o000oOoO"},
+            new String[]{},
+            new String[]{"OoooO00"},
+            new String[]{"com.lolaage.tbulu.tools.ui.fragment.main.SetUpFragment"},
+            new String[]{"com.lolaage.tbulu.tools.ui.fragment.main.SetUpFragment$OooOo"},
+            new String[]{"o0000O00"},
+            new String[]{"Oooo0OO", "Oooo0o0"},
+            new String[]{"OooOooo"},
+            new String[]{"OooOoO0"},
+            new String[]{"o0000o0"},
+            new String[]{"oo000o"},
+            new String[]{"Oooo0OO"}
     );
 
     private TargetProfile() {
